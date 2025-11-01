@@ -22,13 +22,18 @@ serve(async (req) => {
     console.log("Has attached image:", !!imageData);
 
     // Prepare content parts
-    const contentParts: any[] = [{ text: prompt }];
+    const contentParts: any[] = [
+      {
+        type: "text",
+        text: prompt
+      }
+    ];
 
     if (imageData) {
       contentParts.push({
-        inlineData: {
-          mimeType: "image/png",
-          data: imageData
+        type: "image_url",
+        image_url: {
+          url: `data:image/png;base64,${imageData}`
         }
       });
     }
