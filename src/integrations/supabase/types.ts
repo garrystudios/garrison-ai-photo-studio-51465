@@ -14,7 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string | null
+          email: string
+          full_name: string | null
+          id: string
+          updated_at: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string | null
+          email: string
+          full_name?: string | null
+          id: string
+          updated_at?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string | null
+          email?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      user_subscriptions: {
+        Row: {
+          created_at: string | null
+          edits_limit: number
+          edits_used: number | null
+          generations_limit: number
+          generations_used: number | null
+          id: string
+          plan: Database["public"]["Enums"]["subscription_plan"]
+          plan_end_date: string | null
+          plan_start_date: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          edits_limit: number
+          edits_used?: number | null
+          generations_limit: number
+          generations_used?: number | null
+          id?: string
+          plan?: Database["public"]["Enums"]["subscription_plan"]
+          plan_end_date?: string | null
+          plan_start_date?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          edits_limit?: number
+          edits_used?: number | null
+          generations_limit?: number
+          generations_used?: number | null
+          id?: string
+          plan?: Database["public"]["Enums"]["subscription_plan"]
+          plan_end_date?: string | null
+          plan_start_date?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +91,12 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      subscription_plan:
+        | "free_trial"
+        | "starter"
+        | "pro_creator"
+        | "studio_pro_plus"
+        | "enterprise"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +223,14 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      subscription_plan: [
+        "free_trial",
+        "starter",
+        "pro_creator",
+        "studio_pro_plus",
+        "enterprise",
+      ],
+    },
   },
 } as const
