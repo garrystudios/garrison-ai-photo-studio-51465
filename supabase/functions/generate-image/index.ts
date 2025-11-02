@@ -1,4 +1,5 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,15 +12,77 @@ serve(async (req) => {
   }
 
   try {
-    const { prompt, imageData } = await req.json();
+    // Get user from auth header
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: "Missing authorization header" }),
+        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      {
+        global: {
+          headers: { Authorization: authHeader },
+        },
+      }
+    );
+
+    const {
+      data: { user },
+    } = await supabaseClient.auth.getUser();
+
+    if (!user) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    const { prompt, imageData, isEdit } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
-    console.log("Generating image with prompt:", prompt);
+    console.log("Received request from user:", user.id);
+    console.log("Prompt:", prompt);
     console.log("Has attached image:", !!imageData);
+    console.log("Is edit operation:", isEdit);
+
+    // Check user's subscription and usage
+    const { data: subscription, error: subError } = await supabaseClient
+      .from("user_subscriptions")
+      .select("*")
+      .eq("user_id", user.id)
+      .single();
+
+    if (subError || !subscription) {
+      return new Response(
+        JSON.stringify({ error: "Subscription not found" }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // Check if user has quota
+    const usageType = isEdit ? "edits" : "generations";
+    const usedCount = isEdit ? subscription.edits_used : subscription.generations_used;
+    const limit = isEdit ? subscription.edits_limit : subscription.generations_limit;
+
+    if (usedCount >= limit) {
+      return new Response(
+        JSON.stringify({
+          error: "Quota exceeded",
+          message: `You've used all your ${usageType}. Please upgrade your plan.`,
+          quotaExceeded: true,
+        }),
+        { status: 429, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
 
     // Prepare content parts
     const contentParts: any[] = [
@@ -100,8 +163,22 @@ serve(async (req) => {
       // Extract base64 data from data URL
       const base64Data = imageResult.split(',')[1];
       
+      // Update usage count
+      const updateField = isEdit ? "edits_used" : "generations_used";
+      const { error: updateError } = await supabaseClient
+        .from("user_subscriptions")
+        .update({ [updateField]: usedCount + 1 })
+        .eq("user_id", user.id);
+
+      if (updateError) {
+        console.error("Error updating usage:", updateError);
+      }
+
       return new Response(
-        JSON.stringify({ imageData: base64Data }),
+        JSON.stringify({ 
+          imageData: base64Data,
+          plan: subscription.plan,
+        }),
         {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         }
